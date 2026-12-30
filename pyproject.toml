@@ -7,10 +7,19 @@ name = "technical-inspection-lab"
 version = "0.1.0"
 description = "Educational simulator of information security technical inspection workflows"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "python-docx>=1.2.0",
+    "reportlab>=5.2.0",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-cov>=6.0", "ruff>=0.9", "mypy>=1.14"]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+    "mypy>=1.14",
+    "types-reportlab>=5.1",
+]
 
 [project.scripts]
 inspection-lab = "technical_inspection_lab.cli:main"

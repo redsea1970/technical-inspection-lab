@@ -10,3 +10,7 @@ build/
 *.egg-info/
 reports/*
 !reports/.gitkeep
+
+# Local temporary files
+_gen.py
+README.md.partial.bak

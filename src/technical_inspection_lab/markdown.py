@@ -5,20 +5,48 @@ from technical_inspection_lab.models import InspectionReport
 
 def render_markdown(report: InspectionReport) -> str:
     """Render an inspection report as Markdown."""
+    metadata = report.metadata
     lines = [
         f"# {report.scenario_title}",
         "",
         "> Учебная симуляция. Данные не являются результатами реальных измерений.",
         "",
-        f"- Идентификатор: `{report.scenario_id}`",
-        f"- Успешных проверок: {report.passed_count}",
-        f"- Выявлено отклонений: {report.findings_count}",
-        "",
-        "## Результаты проверок",
-        "",
-        "| ID | Проверка | Статус | Ожидалось | Получено | Важность |",
-        "|---|---|---|---|---|---|",
+        f"- Идентификатор сценария: `{report.scenario_id}`",
     ]
+
+    metadata_fields = (
+        ("Организация", metadata.organization),
+        ("Объект обследования", metadata.object_name),
+        ("Адрес объекта", metadata.object_address),
+        ("Основание", metadata.basis),
+        ("Исполнитель", metadata.executor),
+        ("Дата обследования", metadata.inspection_date),
+        ("Примечания", metadata.notes),
+    )
+
+    populated_fields = [
+        (label, value) for label, value in metadata_fields if value
+    ]
+
+    if populated_fields:
+        lines.extend(["", "## Паспорт обследования", ""])
+        for label, value in populated_fields:
+            lines.append(f"- **{label}:** {value}")
+
+    lines.extend(
+        [
+            "",
+            "## Сводка",
+            "",
+            f"- Успешных проверок: {report.passed_count}",
+            f"- Выявлено отклонений: {report.findings_count}",
+            "",
+            "## Результаты проверок",
+            "",
+            "| ID | Проверка | Статус | Ожидалось | Получено | Важность |",
+            "|---|---|---|---|---|---|",
+        ]
+    )
 
     for result in report.results:
         lines.append(

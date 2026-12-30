@@ -1,6 +1,6 @@
 """Domain models for simulated technical inspections."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -47,10 +47,22 @@ class CheckResult:
 
 
 @dataclass(frozen=True)
+class InspectionMetadata:
+    organization: str = ""
+    object_name: str = ""
+    object_address: str = ""
+    basis: str = ""
+    executor: str = ""
+    inspection_date: str = ""
+    notes: str = ""
+
+
+@dataclass(frozen=True)
 class InspectionReport:
     scenario_id: str
     scenario_title: str
     results: tuple[CheckResult, ...]
+    metadata: InspectionMetadata = field(default_factory=InspectionMetadata)
 
     @property
     def passed_count(self) -> int:

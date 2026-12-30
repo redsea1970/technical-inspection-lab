@@ -6,9 +6,10 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+from technical_inspection_lab.documents import export_docx, export_pdf
 from technical_inspection_lab.engine import run_inspection
 from technical_inspection_lab.markdown import render_markdown
-from technical_inspection_lab.models import InspectionReport
+from technical_inspection_lab.models import InspectionMetadata, InspectionReport
 from technical_inspection_lab.scenarios import get_scenario, list_scenarios
 from technical_inspection_lab.storage import list_history, save_report
 
@@ -46,7 +47,7 @@ def main() -> None:
     run_parser.add_argument("--output", type=Path, help="Save the report to this path")
     run_parser.add_argument(
         "--format",
-        choices=("json", "markdown"),
+        choices=("json", "markdown", "docx", "pdf"),
         default="json",
         help="Report format (default: json)",
     )
@@ -56,6 +57,13 @@ def main() -> None:
         default=Path("reports/inspections.db"),
         help="SQLite history database",
     )
+    run_parser.add_argument("--organization", default="", help="Organization name")
+    run_parser.add_argument("--object-name", default="", help="Inspection object name")
+    run_parser.add_argument("--object-address", default="", help="Inspection object address")
+    run_parser.add_argument("--basis", default="", help="Inspection basis or assignment")
+    run_parser.add_argument("--executor", default="", help="Inspection executor")
+    run_parser.add_argument("--inspection-date", default="", help="Inspection date")
+    run_parser.add_argument("--notes", default="", help="Additional notes")
 
     history_parser = commands.add_parser("history", help="Show recent inspection runs")
     history_parser.add_argument(
@@ -89,28 +97,59 @@ def main() -> None:
         return
 
     if args.command == "run":
+        if args.format in ("docx", "pdf") and args.output is None:
+            parser.error(f"--output is required when using --format {args.format}")
+
         try:
             scenario = get_scenario(args.scenario_id)
         except KeyError as error:
             parser.error(str(error))
 
+        metadata = InspectionMetadata(
+            organization=args.organization,
+            object_name=args.object_name,
+            object_address=args.object_address,
+            basis=args.basis,
+            executor=args.executor,
+            inspection_date=args.inspection_date,
+            notes=args.notes,
+        )
         report = run_inspection(scenario)
+        report = InspectionReport(
+            scenario_id=report.scenario_id,
+            scenario_title=report.scenario_title,
+            results=report.results,
+            metadata=metadata,
+        )
+
         record_id = save_report(report, args.database)
         print(f"Inspection saved to history: #{record_id}", file=sys.stderr)
 
-        if args.format == "markdown":
-            payload = render_markdown(report)
-        else:
-            payload = json.dumps(report_to_dict(report), indent=2, ensure_ascii=False)
-
-        if args.output:
+        if args.format == "docx":
             args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(payload + "\n", encoding="utf-8")
-            print(f"Report saved: {args.output}")
+            export_docx(report, args.output)
+        elif args.format == "pdf":
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            export_pdf(report, args.output)
         else:
-            print(payload)
+            if args.format == "markdown":
+                payload = render_markdown(report)
+            else:
+                payload = json.dumps(
+                    report_to_dict(report),
+                    indent=2,
+                    ensure_ascii=False,
+                )
+
+            if args.output:
+                args.output.parent.mkdir(parents=True, exist_ok=True)
+                args.output.write_text(payload + "\n", encoding="utf-8")
+            else:
+                print(payload)
+                return
+
+        print(f"Report saved: {args.output}")
 
 
 if __name__ == "__main__":
     main()
-

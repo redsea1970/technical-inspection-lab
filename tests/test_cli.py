@@ -6,7 +6,10 @@ import pytest
 from technical_inspection_lab.cli import main
 
 
-def test_cli_lists_scenarios(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_lists_scenarios(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     monkeypatch.setattr("sys.argv", ["inspection-lab", "list"])
     main()
 
@@ -48,6 +51,58 @@ def test_cli_saves_json_report(
     assert "Report saved:" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("report_format", "extension"),
+    [
+        ("docx", ".docx"),
+        ("pdf", ".pdf"),
+    ],
+)
+def test_cli_exports_documents(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    report_format: str,
+    extension: str,
+) -> None:
+    output = tmp_path / "nested" / f"report{extension}"
+    database = tmp_path / "history.db"
+
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "inspection-lab",
+            "run",
+            "workstation",
+            "--format",
+            report_format,
+            "--output",
+            str(output),
+            "--database",
+            str(database),
+            "--organization",
+            "Test Organization",
+            "--object-name",
+            "Test Workstation",
+        ],
+    )
+    main()
+
+    assert output.is_file()
+    assert output.stat().st_size > 0
+
+    if report_format == "pdf":
+        assert output.read_bytes().startswith(b"%PDF-")
+    else:
+        from docx import Document
+
+        document = Document(str(output))
+        paragraphs = "\n".join(item.text for item in document.paragraphs)
+        assert "Workstation security inspection" in paragraphs
+
+    assert "Report saved:" in capsys.readouterr().out
+
+
 def test_cli_rejects_unknown_scenario(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("sys.argv", ["inspection-lab", "run", "missing"])
 
@@ -56,3 +111,16 @@ def test_cli_rejects_unknown_scenario(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert error.value.code == 2
 
+
+def test_cli_requires_output_for_document_formats(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "sys.argv",
+        ["inspection-lab", "run", "workstation", "--format", "pdf"],
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main()
+
+    assert error.value.code == 2
